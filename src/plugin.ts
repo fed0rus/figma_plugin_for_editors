@@ -1,6 +1,7 @@
 import {
   findNbspAfterWords,
   findNbspBeforeWords,
+  findNbspInInitials,
   findLonelyHyphens,
   findInWordHyphens,
   TextOperation,
@@ -104,7 +105,7 @@ async function groomText() {
 
         // Phase 2: nbsp transforms (must run after hyphens — needs em dashes to exist)
         const text2 = node.characters;
-        applyToNode(node, [...findNbspAfterWords(text2), ...findNbspBeforeWords(text2)]);
+        applyToNode(node, [...findNbspAfterWords(text2), ...findNbspBeforeWords(text2), ...findNbspInInitials(text2)]);
 
         successCount++;
       } catch (err) {
