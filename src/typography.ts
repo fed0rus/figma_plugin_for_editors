@@ -166,6 +166,38 @@ export function findNbspBeforeWords(text: string): TextOperation[] {
 }
 
 
+// Finds positions where regular spaces in name initials (e.g. 'А. С. Пушкин', 'Тиньков О. Ю.') should become nbsp
+export function findNbspInInitials(text: string): TextOperation[] {
+  const space = `[ ${nbsp}]`;
+  const boundaryBefore = '(?<![А-ЯЁа-яёA-Za-z0-9])';
+  const boundaryAfter = `(?![А-ЯЁа-яёA-Za-z0-9]|${space}+[А-ЯЁA-Z][а-яёa-z]+)`;
+  const initialsBeforeSurname = new RegExp(
+    `${boundaryBefore}([А-ЯЁ]\\.${space}?[А-ЯЁ]\\.${space}[А-ЯЁ][а-яё]+|[A-Z]\\.${space}?[A-Z]\\.${space}[A-Z][a-z]+)`,
+    'g'
+  );
+  const initialsAfterSurname = new RegExp(
+    `${boundaryBefore}([А-ЯЁ][а-яё]+${space}[А-ЯЁ]\\.${space}?[А-ЯЁ]\\.|[A-Z][a-z]+${space}[A-Z]\\.${space}?[A-Z]\\.)${boundaryAfter}`,
+    'g'
+  );
+
+  const positions = new Set<number>();
+  for (const regex of [initialsBeforeSurname, initialsAfterSurname]) {
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      for (let i = 0; i < match[0].length; i++) {
+        if (match[0][i] === ' ') {
+          positions.add(match.index + i);
+        }
+      }
+    }
+  }
+
+  return Array.from(positions)
+    .sort((a, b) => a - b)
+    .map(pos => ({ deleteStart: pos, deleteEnd: pos + 1, replacement: nbsp }));
+}
+
+
 // Finds positions where lonely hyphens '-' (spaces around them) should become em dashes '—'
 export function findLonelyHyphens(text: string): TextOperation[] {
   const regex = new RegExp(`[\\s${nbsp}]${hyphen}(?=[\\s${nbsp}])`, 'g');
@@ -198,6 +230,6 @@ export function groomString(text: string): string {
   // Phase 1: hyphen transforms (independent, can be merged)
   let result = applyOperations(text, [...findLonelyHyphens(text), ...findInWordHyphens(text)]);
   // Phase 2: nbsp transforms (must run after hyphens — needs em dashes to exist)
-  result = applyOperations(result, [...findNbspAfterWords(result), ...findNbspBeforeWords(result)]);
+  result = applyOperations(result, [...findNbspAfterWords(result), ...findNbspBeforeWords(result), ...findNbspInInitials(result)]);
   return result;
 }

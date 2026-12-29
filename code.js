@@ -140,6 +140,31 @@
     );
     return collectMatchPositions(regex, text).map((pos) => ({ deleteStart: pos - 1, deleteEnd: pos, replacement: nbsp }));
   }
+  function findNbspInInitials(text) {
+    const space = `[ ${nbsp}]`;
+    const boundaryBefore = "(?<![А-ЯЁа-яёA-Za-z0-9])";
+    const boundaryAfter = `(?![А-ЯЁа-яёA-Za-z0-9]|${space}+[А-ЯЁA-Z][а-яёa-z]+)`;
+    const initialsBeforeSurname = new RegExp(
+      `${boundaryBefore}([А-ЯЁ]\\.${space}?[А-ЯЁ]\\.${space}[А-ЯЁ][а-яё]+|[A-Z]\\.${space}?[A-Z]\\.${space}[A-Z][a-z]+)`,
+      "g"
+    );
+    const initialsAfterSurname = new RegExp(
+      `${boundaryBefore}([А-ЯЁ][а-яё]+${space}[А-ЯЁ]\\.${space}?[А-ЯЁ]\\.|[A-Z][a-z]+${space}[A-Z]\\.${space}?[A-Z]\\.)${boundaryAfter}`,
+      "g"
+    );
+    const positions = /* @__PURE__ */ new Set();
+    for (const regex of [initialsBeforeSurname, initialsAfterSurname]) {
+      let match;
+      while ((match = regex.exec(text)) !== null) {
+        for (let i = 0; i < match[0].length; i++) {
+          if (match[0][i] === " ") {
+            positions.add(match.index + i);
+          }
+        }
+      }
+    }
+    return Array.from(positions).sort((a, b) => a - b).map((pos) => ({ deleteStart: pos, deleteEnd: pos + 1, replacement: nbsp }));
+  }
   function findLonelyHyphens(text) {
     const regex = new RegExp(`[\\s${nbsp}]${hyphen}(?=[\\s${nbsp}])`, "g");
     return collectMatchPositions(regex, text).map((pos) => ({ deleteStart: pos - 1, deleteEnd: pos, replacement: emDash }));
@@ -217,7 +242,7 @@
           const text1 = node.characters;
           applyToNode(node, [...findLonelyHyphens(text1), ...findInWordHyphens(text1)]);
           const text2 = node.characters;
-          applyToNode(node, [...findNbspAfterWords(text2), ...findNbspBeforeWords(text2)]);
+          applyToNode(node, [...findNbspAfterWords(text2), ...findNbspBeforeWords(text2), ...findNbspInInitials(text2)]);
           successCount++;
         } catch (err) {
           errorCount++;
